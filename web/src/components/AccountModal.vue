@@ -827,10 +827,44 @@ function resetQqLogin() {
   qqLoading.value = false
   qqPendingCode = ''
   clearQrNameSubmitTimer()
+  return taskId
 }
 
 function isQqFlowActive(taskId: string, flowVersion: number) {
   return flowVersion === qqFlowVersion && taskId === qqTaskId.value
+}
+
+const QQ_BUSY_PHRASES = ['还没结束', '工作流繁忙']
+
+function isQqWorkflowBusy(error: any) {
+  const message = getApiErrorMessage(error, '')
+  return QQ_BUSY_PHRASES.some(phrase => message.includes(phrase))
+}
+
+// 旧任务刚取消时服务端可能还没释放工作流（注销要重启 NapCat worker），
+// 短暂重试而不是直接把错误丢给用户。
+async function createQqLoginTaskWithRetry(flowVersion: number) {
+  let lastError: any
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    if (flowVersion !== qqFlowVersion)
+      throw new Error('QQ 登录流程已取消')
+    try {
+      const response = await api.post('/api/qq-login/tasks', undefined, {
+        timeout: 120000,
+        skipErrorToast: true,
+      } as any)
+      return ensureQqApiOk(response, 'QQ 登录二维码获取失败')
+    }
+    catch (error: any) {
+      lastError = error
+      if (!isQqWorkflowBusy(error))
+        throw error
+      if (attempt === 0)
+        qqStatus.value = '正在结束上一次登录…'
+      await new Promise(resolve => setTimeout(resolve, 2000))
+    }
+  }
+  throw lastError
 }
 
 function ensureQqApiOk(response: any, fallback: string) {
@@ -968,12 +1002,16 @@ async function startQqLogin() {
     activeLoginTab.value = fallbackLoginTab()
     return
   }
-  resetQqLogin()
+  const staleTaskId = resetQqLogin()
   const flowVersion = qqFlowVersion
   qqLoading.value = true
   try {
-    const response = await api.post('/api/qq-login/tasks')
-    const payload = ensureQqApiOk(response, 'QQ 登录二维码获取失败')
+    // NapCat 同一时刻只允许一个扫码登录，必须等旧任务在服务端释放后再建新任务。
+    if (staleTaskId)
+      await cancelQqLoginTask(staleTaskId)
+    if (flowVersion !== qqFlowVersion)
+      return
+    const payload = await createQqLoginTaskWithRetry(flowVersion)
     const task = payload?.data
     const taskId = String(task?.task_id || '')
     const qrImage = String(task?.qr_image || '')
@@ -987,8 +1025,12 @@ async function startQqLogin() {
     void pollQqLogin(taskId, flowVersion)
   }
   catch (error: any) {
-    if (flowVersion === qqFlowVersion)
-      qqError.value = getApiErrorMessage(error, 'QQ 登录二维码获取失败')
+    if (flowVersion === qqFlowVersion) {
+      qqStatus.value = ''
+      qqError.value = isQqWorkflowBusy(error)
+        ? `${getApiErrorMessage(error, 'QQ 登录二维码获取失败')}；若一直这样，在服务器上运行 qq-farm.sh 选 7 重置登录状态`
+        : getApiErrorMessage(error, 'QQ 登录二维码获取失败')
+    }
   }
   finally {
     if (flowVersion === qqFlowVersion)

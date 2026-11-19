@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { getApiErrorMessage } from '@/api'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
@@ -18,6 +18,7 @@ const userStore = useUserStore()
 const brandStore = useBrandStore()
 const brand = computed(() => brandStore.brand)
 const route = useRoute()
+const router = useRouter()
 const mode = ref<'login' | 'register' | 'renew'>(props.initialMode === 'register' ? 'register' : 'login')
 const registerVia = ref<'card' | 'referral' | 'trial'>('card')
 const trialStatus = ref<{ enabled: boolean, remaining: number }>({ enabled: false, remaining: 0 })

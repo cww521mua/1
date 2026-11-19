@@ -42,7 +42,7 @@ function format(value: unknown) {
       <template #header>
         <span class="font-display">土地详情 <span class="text-sm opacity-50">#{{ land?.id }}</span></span>
       </template>
-      <template v-if="info">
+      <div v-if="info" class="land-detail-scroll dialog-scroll">
         <div class="land-detail-levels" :class="{ 'land-detail-levels--compare': info.next && info.current }">
           <div v-if="info.current" class="land-detail-soil">
             <img :src="info.current.image" :alt="info.current.name" width="84" height="70">
@@ -85,6 +85,10 @@ function format(value: unknown) {
             <span>解锁第 {{ info.prerequisite.landId }} 块土地</span>
             <strong :class="info.prerequisite.met ? 'land-detail-improved' : 'land-detail-missing'">{{ info.prerequisite.met ? '已满足' : '未满足' }}</strong>
           </div>
+          <div v-if="info.precedingLands" class="land-detail-condition">
+            <span>{{ info.precedingLands.name }}及以上达到 {{ info.precedingLands.required }} 块</span>
+            <strong :class="info.precedingLands.met === true ? 'land-detail-improved' : 'land-detail-missing'">{{ info.precedingLands.owned ?? '—' }} / {{ info.precedingLands.required }}</strong>
+          </div>
           <div v-if="info.current && info.next" class="land-detail-condition">
             <span>当前地块为{{ info.current.name }}</span><span class="land-detail-improved">已满足</span>
           </div>
@@ -103,7 +107,7 @@ function format(value: unknown) {
             当前可{{ info.mode === 'unlock' ? '解锁' : '升级' }}
           </p>
         </section>
-      </template>
+      </div>
       <p v-else>
         土地详情暂未获取，请刷新农场。
       </p>
@@ -115,8 +119,16 @@ function format(value: unknown) {
 .land-detail-modal {
   width: min(480px, calc(100vw - 24px));
   max-height: calc(100dvh - 32px);
-  overflow-y: auto;
   border-radius: 20px;
+}
+.land-detail-modal :deep(.n-card-content) {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+}
+.land-detail-scroll {
+  min-height: 0;
+  overflow-y: auto;
 }
 .land-detail-levels {
   display: grid;
@@ -149,7 +161,7 @@ function format(value: unknown) {
 }
 .land-detail-metrics th:first-child {
   text-align: left;
-  font-weight: 500;
+  font-weight: var(--fw-500);
   opacity: 0.7;
 }
 .land-detail-metrics thead {
@@ -164,7 +176,7 @@ function format(value: unknown) {
 }
 .land-detail-requirements h3 {
   margin: 0 0 12px;
-  font-weight: 700;
+  font-weight: var(--fw-700);
 }
 .land-detail-condition {
   display: flex;
@@ -211,7 +223,7 @@ function format(value: unknown) {
   border-radius: 12px;
   background: rgba(69, 155, 93, 0.12);
   color: #278452;
-  font-weight: 600;
+  font-weight: var(--fw-600);
 }
 @media (max-width: 360px) {
   .land-detail-metrics th,

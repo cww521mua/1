@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 
 const { getDataFile } = require('../dist/config/runtime-paths');
 const store = require('../dist/models/store');
+const { DEFAULT_LOGIN_SETTINGS } = require('../dist/models/store/shared-state');
 
 const STORE_FILE = getDataFile('store.json');
 
@@ -16,6 +17,8 @@ test.before(() => {
         hadFile = true;
         backupContent = fs.readFileSync(STORE_FILE);
     }
+    // 并发测试文件或上次运行的残留可能污染 loginSettings，先重置为默认值
+    store.setLoginSettings({ ...DEFAULT_LOGIN_SETTINGS });
 });
 
 test.after(() => {

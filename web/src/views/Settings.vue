@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { NButton } from 'naive-ui/es/button'
-import { NTab, NTabs } from 'naive-ui/es/tabs'
+import { NTab } from 'naive-ui/es/tabs'
 import { NTimePicker } from 'naive-ui/es/time-picker'
 import { storeToRefs } from 'pinia'
 import { computed, onMounted, ref, watch } from 'vue'
@@ -8,28 +8,28 @@ import { useRoute, useRouter } from 'vue-router'
 import api, { getApiErrorMessage } from '@/api'
 import AccountModal from '@/components/AccountModal.vue'
 import ConfirmModal from '@/components/ConfirmModal.vue'
-import EmptyState from '@/components/ui/EmptyState.vue'
+import PageTabs from '@/components/PageTabs.vue'
 import AutomationSettingsForm from '@/components/settings/AutomationSettingsForm.vue'
 import BagSeedPriorityItem from '@/components/settings/BagSeedPriorityItem.vue'
+import AnnouncementPanel from '@/components/settings/AnnouncementPanel.vue'
 import CardKeyPanel from '@/components/settings/CardKeyPanel.vue'
 import HomePageSettings from '@/components/settings/HomePageSettings.vue'
 import LoginSettingsPanel from '@/components/settings/LoginSettingsPanel.vue'
 import ServerStatusPanel from '@/components/settings/ServerStatusPanel.vue'
-import AnnouncementPanel from '@/components/settings/AnnouncementPanel.vue'
-import VideoTutorialsPanel from '@/components/settings/VideoTutorialsPanel.vue'
 import UserAccountPanel from '@/components/settings/UserAccountPanel.vue'
 import UsersPanel from '@/components/settings/UsersPanel.vue'
+import VideoTutorialsPanel from '@/components/settings/VideoTutorialsPanel.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseSwitch from '@/components/ui/BaseSwitch.vue'
 import { getPlatformClass, getPlatformLabel, useAccountStore } from '@/stores/account'
-import { useBrandStore } from '@/stores/brand'
 import { useSettingStore } from '@/stores/setting'
 import { useStatusStore } from '@/stores/status'
 import { useUserStore } from '@/stores/user'
 
 const fertilizerLandTypeOptions = [
+  { label: '蓝晶土地', value: 'blue-crystal' },
   { label: '紫金土地', value: 'purple-gold' },
   { label: '金土地', value: 'gold' },
   { label: '黑土地', value: 'black' },
@@ -39,24 +39,33 @@ const fertilizerLandTypeOptions = [
 
 const router = useRouter()
 const route = useRoute()
+const inRanch = computed(() => route.meta.gameSpace === 'ranch')
+const ranchAnimalOptions = ref<Array<{ value: number, label: string, kind: string }>>([])
+onMounted(async () => {
+  try {
+    const response = await api.get('/api/ranch/automation-options')
+    if (response.data.ok)
+      ranchAnimalOptions.value = response.data.data
+  }
+  catch (error) { showAlert(getApiErrorMessage(error, '牧场动物选项读取失败'), 'danger') }
+})
 const accountStore = useAccountStore()
 const userStore = useUserStore()
-const brandStore = useBrandStore()
 const settingStore = useSettingStore()
 const statusStore = useStatusStore()
 
 type SettingsTab = 'account' | 'strategy' | 'automation' | 'system' | 'login' | 'home' | 'cards' | 'users' | 'server' | 'announcements' | 'videos' | 'profile'
-const { isAdmin } = storeToRefs(userStore)
+const storedTab = localStorage.getItem('settings-active-tab')
 const adminTabKeys: SettingsTab[] = ['account', 'strategy', 'automation', 'system', 'login', 'home', 'cards', 'users', 'server', 'announcements', 'videos']
 const userTabKeys: SettingsTab[] = ['account', 'strategy', 'automation', 'profile']
-const settingsTabKeys: SettingsTab[] = isAdmin.value ? adminTabKeys : userTabKeys
-const storedTab = localStorage.getItem('settings-active-tab')
+const settingsTabKeys: SettingsTab[] = userStore.isAdmin ? adminTabKeys : userTabKeys
+// 牧场的自动化与养殖策略已移到「牧场策略」页，设置页只保留账号与系统。
+const ranchTabKeys: SettingsTab[] = ['account', 'system']
 const queryTab = String(route.query.tab || '')
-const initialTab = settingsTabKeys.includes(queryTab as SettingsTab)
+const storedInitialTab = settingsTabKeys.includes(queryTab as SettingsTab)
   ? queryTab as SettingsTab
-  : storedTab && settingsTabKeys.includes(storedTab as SettingsTab)
-    ? storedTab as SettingsTab
-    : (storedTab === 'user' && isAdmin.value ? 'system' : 'account')
+  : storedTab === 'user' ? 'system' : (settingsTabKeys.includes(storedTab as SettingsTab) ? storedTab as SettingsTab : 'account')
+const initialTab = inRanch.value && !ranchTabKeys.includes(storedInitialTab) ? 'account' : storedInitialTab
 const activeTab = ref<SettingsTab>(initialTab)
 
 watch(activeTab, (newTab) => {
@@ -70,32 +79,36 @@ watch(activeTab, (newTab) => {
 
 watch(() => route.query.tab, (value) => {
   const nextTab = String(value || '')
+  if (inRanch.value && !ranchTabKeys.includes(nextTab as SettingsTab))
+    return
   if (settingsTabKeys.includes(nextTab as SettingsTab) && nextTab !== activeTab.value)
     activeTab.value = nextTab as SettingsTab
 })
 
-const adminTabs = [
-  { key: 'account', label: '账号管理', icon: 'i-carbon-user-profile' },
-  { key: 'strategy', label: '策略设置', icon: 'i-carbon-settings-adjust' },
-  { key: 'automation', label: '自动控制', icon: 'i-carbon-settings-adjust' },
-  { key: 'system', label: '系统设置', icon: 'i-carbon-settings' },
-  { key: 'login', label: '登录设置', icon: 'i-carbon-login' },
-  { key: 'home', label: '主页设置', icon: 'i-carbon-home' },
-  { key: 'cards', label: '卡密', icon: 'i-carbon-ticket' },
-  { key: 'users', label: '用户', icon: 'i-carbon-user-multiple' },
-  { key: 'server', label: '服务器状态', icon: 'i-carbon-monitor' },
-  { key: 'announcements', label: '公告管理', icon: 'i-carbon-bullhorn' },
-  { key: 'videos', label: '视频教程', icon: 'i-carbon-video' },
-] as const
+const tabs = computed(() => {
+  const base = [
+    { key: 'account', label: '账号管理', icon: 'i-carbon-user-profile' },
+    { key: 'strategy', label: '策略设置', icon: 'i-carbon-settings-adjust' },
+    { key: 'automation', label: '自动控制', icon: 'i-carbon-settings-adjust' },
+    { key: 'system', label: '系统设置', icon: 'i-carbon-settings' },
+  ] as const
+  const adminExtras = [
+    { key: 'login', label: '登录设置', icon: 'i-carbon-login' },
+    { key: 'home', label: '主页配置', icon: 'i-carbon-home' },
+    { key: 'cards', label: '卡密管理', icon: 'i-carbon-ticket' },
+    { key: 'users', label: '用户管理', icon: 'i-carbon-group' },
+    { key: 'server', label: '服务器状态', icon: 'i-carbon-monitor' },
+    { key: 'announcements', label: '系统公告', icon: 'i-carbon-bullhorn' },
+    { key: 'videos', label: '视频教程', icon: 'i-carbon-video' },
+  ] as const
+  const userExtras = [
+    { key: 'profile', label: '账户信息', icon: 'i-carbon-user-avatar' },
+  ] as const
+  const extras = userStore.isAdmin ? adminExtras : userExtras
+  return [...base, ...extras] as Array<{ key: SettingsTab, label: string, icon: string }>
+})
 
-const userTabs = [
-  { key: 'account', label: '账号管理', icon: 'i-carbon-user-profile' },
-  { key: 'strategy', label: '策略设置', icon: 'i-carbon-settings-adjust' },
-  { key: 'automation', label: '自动控制', icon: 'i-carbon-settings-adjust' },
-  { key: 'profile', label: '账户中心', icon: 'i-carbon-user-avatar' },
-] as const
-
-const tabs = computed(() => (isAdmin.value ? adminTabs : userTabs))
+const visibleTabs = computed(() => inRanch.value ? tabs.value.filter(tab => ranchTabKeys.includes(tab.key)) : tabs.value)
 
 function setActiveTab(value: string) {
   if (tabs.value.some(tab => tab.key === value))
@@ -163,28 +176,6 @@ function handleAccountAvatarError(account: any) {
 const stoppedAccounts = computed(() => accounts.value.filter((acc: any) => !acc.running))
 const stoppedAccountsCount = computed(() => stoppedAccounts.value.length)
 
-function getAccountExpiryBadge(acc: any): { text: string, cls: string } | null {
-  if (acc?.expiresAt === null)
-    return { text: '永久', cls: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/25 dark:text-emerald-400' }
-  const expiresAt = Number(acc?.expiresAt)
-  if (!Number.isFinite(expiresAt) || expiresAt <= 0)
-    return null
-  const remainMs = expiresAt - Date.now()
-  if (remainMs <= 0)
-    return { text: '已到期', cls: 'bg-red-50 text-red-600 dark:bg-red-900/25 dark:text-red-400' }
-  const remainDays = Math.ceil(remainMs / 86400000)
-  return { text: `剩 ${remainDays} 天`, cls: 'bg-amber-50 text-amber-600 dark:bg-amber-900/25 dark:text-amber-400' }
-}
-
-let adminSettingsLoaded = false
-
-async function loadAdminSettings() {
-  if (adminSettingsLoaded)
-    return
-  adminSettingsLoaded = true
-  await Promise.all([loadSystemConfig(), loadDevicePresets(), loadBranding(), loadMengkaConfig(), loadMengkaBindings()])
-}
-
 onMounted(async () => {
   await accountStore.fetchAccounts()
   if (!currentAccountId.value && accounts.value.length > 0 && accounts.value[0]) {
@@ -192,15 +183,7 @@ onMounted(async () => {
   }
   if (currentAccountId.value)
     await loadStrategyData(currentAccountId.value)
-  // 身份可能由 Sidebar 挂载时的 fetchUserInfo 自愈修正，此处按当前值加载
-  if (isAdmin.value)
-    void loadAdminSettings()
-})
-
-// 身份修正为管理员后补载管理员专属配置
-watch(isAdmin, (value) => {
-  if (value)
-    void loadAdminSettings()
+  await Promise.all([loadSystemConfig(), loadDevicePresets()])
 })
 
 function openSettings(account: any) {
@@ -903,10 +886,11 @@ watch(() => [
 })
 
 // ==================== 自动控制 ====================
-const allFertilizerLandTypes = ['purple-gold', 'gold', 'black', 'red', 'normal']
+const allFertilizerLandTypes = ['blue-crystal', 'purple-gold', 'gold', 'black', 'red', 'normal']
+const defaultFertilizerLandTypes = allFertilizerLandTypes.filter(type => type !== 'blue-crystal')
 
 function normalizeFertilizerLandTypes(input: unknown) {
-  const source = Array.isArray(input) ? input : allFertilizerLandTypes
+  const source = Array.isArray(input) ? input : defaultFertilizerLandTypes
   const normalized: string[] = []
   for (const item of source) {
     const value = String(item || '').trim().toLowerCase()
@@ -922,6 +906,7 @@ function normalizeFertilizerLandTypes(input: unknown) {
 const localAutomationSettings = ref({
   automation: {
     farm: false,
+    farm_harvest_tiangong: true,
     task: false,
     sell: true,
     friend: false,
@@ -946,7 +931,7 @@ const localAutomationSettings = ref({
     fertilizer: 'normal',
     skip_own_weed_bug: false,
     fertilizer_multi_season: false,
-    fertilizer_land_types: [...allFertilizerLandTypes],
+    fertilizer_land_types: [...defaultFertilizerLandTypes],
     fertilizer_smart_seconds: 300,
     show_manual_fertilizer: true,
   },
@@ -955,6 +940,7 @@ const localAutomationSettings = ref({
   fertilizerBuyNormalCount: 10,
   fertilizerBuyNormalThresholdHours: 10,
   fertilizerBuyCheckIntervalMinutes: 30,
+  emailClaimHour: 10 as number | string,
   autoAcceptFriendMinLevel: 0,
   autoAcceptRequireOwnLevel: false,
   autoAcceptHarvestStealEnabled: true,
@@ -975,6 +961,7 @@ function syncLocalAutomationSettings() {
     if (!settings.value.automation) {
       localAutomationSettings.value.automation = {
         farm: false,
+        farm_harvest_tiangong: true,
         task: false,
         sell: false,
         friend: false,
@@ -1007,6 +994,7 @@ function syncLocalAutomationSettings() {
     else {
       const defaults = {
         farm: false,
+        farm_harvest_tiangong: true,
         task: false,
         sell: false,
         friend: false,
@@ -1052,6 +1040,7 @@ function syncLocalAutomationSettings() {
     localAutomationSettings.value.fertilizerBuyNormalCount = settings.value.fertilizerBuyNormalCount ?? 10
     localAutomationSettings.value.fertilizerBuyNormalThresholdHours = settings.value.fertilizerBuyNormalThresholdHours ?? 10
     localAutomationSettings.value.fertilizerBuyCheckIntervalMinutes = settings.value.fertilizerBuyCheckIntervalMinutes ?? 30
+    localAutomationSettings.value.emailClaimHour = settings.value.emailClaimHour
     localAutomationSettings.value.autoAcceptFriendMinLevel = settings.value.autoAcceptFriendMinLevel ?? 0
     localAutomationSettings.value.autoAcceptRequireOwnLevel = settings.value.autoAcceptRequireOwnLevel ?? false
     localAutomationSettings.value.autoAcceptHarvestStealEnabled = settings.value.autoAcceptHarvestStealEnabled ?? true
@@ -1066,8 +1055,11 @@ async function saveAutomationSettings() {
     return
   automationSaving.value = true
   try {
-    const payload = JSON.parse(JSON.stringify(localAutomationSettings.value))
-    payload.automation.fertilizer_land_types = normalizeFertilizerLandTypes(payload.automation.fertilizer_land_types)
+    const source = localAutomationSettings.value
+    const automation = Object.fromEntries(Object.entries(source.automation).filter(([key]) => key.startsWith('ranch_') === inRanch.value))
+    const payload = inRanch.value ? { automation } : { ...JSON.parse(JSON.stringify(source)), automation }
+    if (!inRanch.value)
+      payload.automation.fertilizer_land_types = normalizeFertilizerLandTypes(payload.automation.fertilizer_land_types)
     const res = await settingStore.saveSettings(accountId, payload)
     if (accountId !== currentAccountId.value)
       return
@@ -1076,7 +1068,7 @@ async function saveAutomationSettings() {
       showAlert('自动控制设置已保存', 'primary')
 
       // 如果启用了自动购买化肥，立即检测并购买
-      if (payload.automation.fertilizer_buy_organic || payload.automation.fertilizer_buy_normal) {
+      if (!inRanch.value && (payload.automation.fertilizer_buy_organic || payload.automation.fertilizer_buy_normal)) {
         try {
           const buyRes = await api.post('/api/fertilizer/check-and-buy', {
             buyOrganic: payload.automation.fertilizer_buy_organic,
@@ -1279,7 +1271,7 @@ async function handleChangePassword() {
       passwordForm.value = { old: '', new: '', confirm: '' }
       setTimeout(() => {
         userStore.logout()
-        window.location.href = '/'
+        window.location.href = '/login'
       }, 1500)
     }
     else {
@@ -1342,6 +1334,7 @@ async function handleTestOffline() {
 
 const systemConfigSaving = ref(false)
 const systemConfigLoading = ref(false)
+const loginSettingsSaving = ref(false)
 
 const defaultDeviceInfo = {
   os: 'Windows',
@@ -1356,6 +1349,7 @@ const defaultDeviceInfo = {
 const localSystemConfig = ref({
   serverUrl: '',
   clientVersion: '',
+  wxClientVersion: '',
   platform: 'qq',
   os: 'Windows',
   timeZone: 'Asia/Shanghai',
@@ -1364,20 +1358,18 @@ const localSystemConfig = ref({
 const defaultSystemConfig = ref({
   serverUrl: '',
   clientVersion: '',
+  wxClientVersion: '',
   platform: 'qq',
   os: 'Windows',
   timeZone: 'Asia/Shanghai',
   deviceInfo: { ...defaultDeviceInfo },
 })
-const localBrand = ref({
-  icon: '',
-  kicker: '',
-  title: '',
-  pageTitle: '',
-  purchaseText: '',
-  purchaseUrl: '',
+const localLoginSettings = ref({
+  wechatQrLogin: true,
+  qqQrLogin: false,
+  napCatEndpoint: '',
+  napCatSignature: '',
 })
-const brandSaving = ref(false)
 const devicePresets = ref<any[]>([])
 const selectedPresetId = ref('')
 const timeZoneOptions = ref([
@@ -1397,10 +1389,20 @@ function normalizeSystemConfig(source: any, fallback: any) {
   return {
     serverUrl: source?.serverUrl || '',
     clientVersion: source?.clientVersion || '',
+    wxClientVersion: source?.wxClientVersion || fallback.wxClientVersion || '',
     platform: source?.platform || 'qq',
     os: source?.os || 'Windows',
     timeZone: source?.timeZone || fallback.timeZone || 'Asia/Shanghai',
     deviceInfo: source?.deviceInfo ? { ...fallback.deviceInfo, ...source.deviceInfo } : { ...fallback.deviceInfo },
+  }
+}
+
+function normalizeLoginSettings(source: any) {
+  return {
+    wechatQrLogin: typeof source?.wechatQrLogin === 'boolean' ? source.wechatQrLogin : true,
+    qqQrLogin: typeof source?.qqQrLogin === 'boolean' ? source.qqQrLogin : false,
+    napCatEndpoint: typeof source?.napCatEndpoint === 'string' ? source.napCatEndpoint.trim() : '',
+    napCatSignature: typeof source?.napCatSignature === 'string' ? source.napCatSignature.trim() : '',
   }
 }
 
@@ -1442,6 +1444,7 @@ async function loadSystemConfig() {
       }
       defaultSystemConfig.value = normalizeSystemConfig(data.data.default, defaultSystemConfig.value)
       localSystemConfig.value = normalizeSystemConfig(data.data.saved || data.data.default, defaultSystemConfig.value)
+      localLoginSettings.value = normalizeLoginSettings(data.data.loginSettings)
     }
   }
   catch (e) {
@@ -1452,258 +1455,26 @@ async function loadSystemConfig() {
   }
 }
 
-function normalizeBrand(source: any) {
-  return {
-    icon: typeof source?.icon === 'string' ? source.icon.trim() : '',
-    kicker: typeof source?.kicker === 'string' ? source.kicker.trim() : '',
-    title: typeof source?.title === 'string' && source.title.trim() ? source.title.trim() : 'QQ农场智能助手',
-    pageTitle: typeof source?.pageTitle === 'string' ? source.pageTitle.trim() : '',
-    purchaseText: typeof source?.purchaseText === 'string' ? source.purchaseText.trim() : '',
-    purchaseUrl: typeof source?.purchaseUrl === 'string' ? source.purchaseUrl.trim() : '',
-  }
-}
-
-async function loadBranding() {
-  try {
-    await brandStore.load(true)
-    localBrand.value = normalizeBrand(brandStore.brand)
-  }
-  catch (e) {
-    console.error('加载品牌配置失败:', e)
-  }
-}
-
-async function handleSaveBranding() {
-  if (!localBrand.value.title.trim()) {
-    showAlert('主标题不能为空', 'danger')
+async function handleSaveLoginSettings() {
+  if (localLoginSettings.value.qqQrLogin
+    && (!localLoginSettings.value.napCatEndpoint.trim() || !localLoginSettings.value.napCatSignature.trim())) {
+    showAlert('开启 QQ 扫码登录前，请配置 NapCat 接口地址和接口签名', 'danger')
     return
   }
-  brandSaving.value = true
+  loginSettingsSaving.value = true
   try {
-    const { data } = await api.post('/api/settings/branding', localBrand.value)
+    const { data } = await api.post('/api/settings/login-config', localLoginSettings.value)
     if (data?.ok) {
-      brandStore.apply(data.data)
-      localBrand.value = normalizeBrand(data.data)
+      localLoginSettings.value = normalizeLoginSettings(data.data)
     }
-    showAlert(data?.ok ? '品牌设置已保存' : getApiErrorMessage(data, '保存失败'), data?.ok ? 'primary' : 'danger')
+    showAlert(data?.ok ? '登录设置已保存' : getApiErrorMessage(data, '保存失败'), data?.ok ? 'primary' : 'danger')
   }
   catch (e: any) {
     showAlert(`保存失败: ${getApiErrorMessage(e, '未知错误')}`, 'danger')
   }
   finally {
-    brandSaving.value = false
+    loginSettingsSaving.value = false
   }
-}
-
-const iconFileInput = ref<HTMLInputElement | null>(null)
-const iconUploading = ref(false)
-
-function triggerIconUpload() {
-  iconFileInput.value?.click()
-}
-
-async function handleIconFileChange(event: Event) {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  input.value = ''
-  if (!file)
-    return
-  if (file.size > 2 * 1024 * 1024) {
-    showAlert('图标图片不能超过 2MB', 'danger')
-    return
-  }
-  iconUploading.value = true
-  try {
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader()
-      reader.onload = () => resolve(String(reader.result || ''))
-      reader.onerror = () => reject(new Error('读取图片失败'))
-      reader.readAsDataURL(file)
-    })
-    const { data } = await api.post('/api/settings/branding/icon', { data: dataUrl })
-    if (data?.ok) {
-      brandStore.apply(data.data)
-      localBrand.value = normalizeBrand(data.data)
-      showAlert('图标已更新', 'primary')
-    }
-    else {
-      showAlert(getApiErrorMessage(data, '上传失败'), 'danger')
-    }
-  }
-  catch (e: any) {
-    showAlert(`上传失败: ${getApiErrorMessage(e, '未知错误')}`, 'danger')
-  }
-  finally {
-    iconUploading.value = false
-  }
-}
-
-async function handleResetIcon() {
-  iconUploading.value = true
-  try {
-    const { data } = await api.post('/api/settings/branding/icon/reset')
-    if (data?.ok) {
-      brandStore.apply(data.data)
-      localBrand.value = normalizeBrand(data.data)
-      showAlert('已恢复默认图标', 'primary')
-    }
-    else {
-      showAlert(getApiErrorMessage(data, '操作失败'), 'danger')
-    }
-  }
-  catch (e: any) {
-    showAlert(`操作失败: ${getApiErrorMessage(e, '未知错误')}`, 'danger')
-  }
-  finally {
-    iconUploading.value = false
-  }
-}
-
-// ==================== 萌卡对接 ====================
-const localMengka = ref({
-  enabled: false,
-  wsHost: '',
-  wsPort: 3001,
-  token: '',
-})
-const mengkaTokenSet = ref(false)
-const mengkaSaving = ref(false)
-const mengkaTesting = ref(false)
-const mengkaStatusText = ref('')
-
-function normalizeMengkaConfig(source: any) {
-  const portRaw = Number.parseInt(source?.wsPort, 10)
-  return {
-    enabled: source?.enabled === true,
-    wsHost: typeof source?.wsHost === 'string' ? source.wsHost.trim() : '',
-    wsPort: Number.isFinite(portRaw) && portRaw > 0 ? portRaw : 3001,
-    token: '',
-  }
-}
-
-async function loadMengkaConfig() {
-  try {
-    const { data } = await api.get('/api/settings/mengka-config')
-    if (data?.ok) {
-      localMengka.value = normalizeMengkaConfig(data.data)
-      mengkaTokenSet.value = data.data?.tokenSet === true
-    }
-  }
-  catch (e) {
-    console.error('加载萌卡对接配置失败:', e)
-  }
-}
-
-async function handleSaveMengkaConfig() {
-  if (localMengka.value.enabled && (!localMengka.value.wsHost.trim() || (!localMengka.value.token.trim() && !mengkaTokenSet.value))) {
-    showAlert('启用萌卡对接前，请填写服务地址和插件令牌', 'danger')
-    return
-  }
-  mengkaSaving.value = true
-  try {
-    const payload: any = {
-      enabled: localMengka.value.enabled,
-      wsHost: localMengka.value.wsHost.trim(),
-      wsPort: localMengka.value.wsPort,
-    }
-    if (localMengka.value.token.trim())
-      payload.token = localMengka.value.token.trim()
-    const { data } = await api.post('/api/settings/mengka-config', payload)
-    if (data?.ok) {
-      localMengka.value = normalizeMengkaConfig(data.data)
-      mengkaTokenSet.value = data.data?.tokenSet === true
-      mengkaStatusText.value = ''
-      showAlert('萌卡对接配置已保存', 'primary')
-    }
-    else {
-      showAlert(getApiErrorMessage(data, '保存失败'), 'danger')
-    }
-  }
-  catch (e: any) {
-    showAlert(`保存失败: ${getApiErrorMessage(e, '未知错误')}`, 'danger')
-  }
-  finally {
-    mengkaSaving.value = false
-  }
-}
-
-async function handleTestMengka() {
-  mengkaTesting.value = true
-  try {
-    const { data } = await api.get('/api/mengka/status')
-    if (data?.ok && data.data?.enabled === false) {
-      mengkaStatusText.value = '萌卡对接未启用'
-    }
-    else if (data?.ok && data.data?.connected) {
-      mengkaStatusText.value = '已连接萌卡框架'
-    }
-    else {
-      mengkaStatusText.value = `未连接${data?.data?.lastError ? `：${data.data.lastError}` : ''}`
-    }
-  }
-  catch (e: any) {
-    mengkaStatusText.value = `测试失败: ${getApiErrorMessage(e, '未知错误')}`
-  }
-  finally {
-    mengkaTesting.value = false
-  }
-}
-
-// ==================== 萌卡绑定管理（管理员） ====================
-interface MengkaBindingItem { selfId: string, owner: string, nickname: string, boundAt: number }
-const mengkaBindings = ref<MengkaBindingItem[]>([])
-const mengkaBindingsLoading = ref(false)
-const mengkaUnbindingId = ref('')
-const showUnbindConfirm = ref(false)
-const unbindTarget = ref<MengkaBindingItem | null>(null)
-const unbindLoading = ref(false)
-
-async function loadMengkaBindings() {
-  mengkaBindingsLoading.value = true
-  try {
-    const { data } = await api.get('/api/mengka/bindings', { skipErrorToast: true } as any)
-    mengkaBindings.value = data?.ok && Array.isArray(data.data?.bindings) ? data.data.bindings : []
-  }
-  catch {
-    mengkaBindings.value = []
-  }
-  finally {
-    mengkaBindingsLoading.value = false
-  }
-}
-
-function askUnbindMengkaBinding(item: MengkaBindingItem) {
-  unbindTarget.value = item
-  showUnbindConfirm.value = true
-}
-
-async function confirmUnbindMengkaBinding() {
-  const target = unbindTarget.value
-  if (!target) return
-  unbindLoading.value = true
-  try {
-    const { data } = await api.delete(`/api/mengka/bindings/${target.selfId}`)
-    if (data?.ok) {
-      showAlert('已解除绑定', 'primary')
-      showUnbindConfirm.value = false
-      unbindTarget.value = null
-      await loadMengkaBindings()
-    }
-    else {
-      showAlert(getApiErrorMessage(data, '解绑失败'), 'danger')
-    }
-  }
-  catch (e: any) {
-    showAlert(`解绑失败: ${getApiErrorMessage(e, '未知错误')}`, 'danger')
-  }
-  finally {
-    unbindLoading.value = false
-  }
-}
-
-function formatBindingTime(ts: number) {
-  if (!ts) return '-'
-  return new Date(ts).toLocaleString('zh-CN', { hour12: false })
 }
 
 async function handleSaveSystemConfig() {
@@ -1712,7 +1483,7 @@ async function handleSaveSystemConfig() {
     localSystemConfig.value.clientVersion = localSystemConfig.value.deviceInfo.clientVersion
     localSystemConfig.value.os = localSystemConfig.value.deviceInfo.os
     const { data } = await api.post('/api/settings/system-config', localSystemConfig.value)
-    showAlert(data?.ok ? '系统配置已保存并立即生效' : getApiErrorMessage(data, '保存失败'), data?.ok ? 'primary' : 'danger')
+    showAlert(data?.ok ? '系统配置已保存，连接参数在下次登录时生效' : getApiErrorMessage(data, '保存失败'), data?.ok ? 'primary' : 'danger')
   }
   catch (e: any) {
     showAlert(`保存失败: ${getApiErrorMessage(e, '未知错误')}`, 'danger')
@@ -1729,7 +1500,7 @@ async function handleResetSystemConfig() {
     if (data?.ok) {
       localSystemConfig.value = normalizeSystemConfig(data.data.saved, defaultSystemConfig.value)
       selectedPresetId.value = ''
-      showAlert('系统配置已重置为默认值', 'primary')
+      showAlert('系统配置已重置，连接参数在下次登录时生效', 'primary')
     }
     else {
       showAlert(getApiErrorMessage(data, '重置失败'), 'danger')
@@ -1747,16 +1518,14 @@ async function handleResetSystemConfig() {
 <template>
   <div class="settings-page page-stack">
     <div class="settings-content">
-      <div class="page-tabs">
-        <NTabs :value="activeTab" type="line" @update:value="setActiveTab">
-          <NTab v-for="tab in tabs" :key="tab.key" :name="tab.key">
-            <span class="inline-flex items-center gap-2">
-              <span :class="tab.icon" />
-              {{ tab.label }}
-            </span>
-          </NTab>
-        </NTabs>
-      </div>
+      <PageTabs :value="activeTab" @update:value="setActiveTab">
+        <NTab v-for="tab in visibleTabs" :key="tab.key" :name="tab.key">
+          <span class="inline-flex items-center gap-2">
+            <span :class="tab.icon" />
+            {{ tab.label }}
+          </span>
+        </NTab>
+      </PageTabs>
 
       <div class="settings-body">
         <!-- 账号管理 -->
@@ -1793,16 +1562,19 @@ async function handleResetSystemConfig() {
             <div>加载中...</div>
           </div>
 
-          <EmptyState
-            v-else-if="accounts.length === 0"
-            title="暂无账号"
-            description="添加游戏账号后即可开始挂机，支持抓包 Code、微信扫码与 QQ 扫码登录"
-            icon="i-carbon-user-avatar"
-          >
-            <BaseButton variant="primary" size="sm" @click="openAddModal">
+          <div v-else-if="accounts.length === 0" class="farm-card rounded-2xl bg-white py-12 text-center shadow-md dark:bg-gray-800">
+            <div class="i-carbon-user-avatar mb-4 inline-block text-4xl text-gray-400" />
+            <p class="mb-4 text-gray-500">
+              暂无账号
+            </p>
+            <BaseButton
+              variant="text"
+              size="sm"
+              @click="openAddModal"
+            >
               立即添加
             </BaseButton>
-          </EmptyState>
+          </div>
 
           <div v-else class="grid grid-cols-1 gap-4 lg:grid-cols-3 sm:grid-cols-2 xl:grid-cols-4">
             <div
@@ -1835,17 +1607,10 @@ async function handleResetSystemConfig() {
                     <div class="mt-0.5 flex flex-wrap items-center gap-1.5">
                       <span
                         v-if="acc.platform"
-                        class="rounded px-1.5 py-0.5 text-[10px] font-medium leading-tight"
+                        class="rounded px-1.5 py-0.5 text-[10px] leading-tight font-medium"
                         :class="getPlatformClass(acc.platform)"
                       >
                         {{ getPlatformLabel(acc.platform) }}
-                      </span>
-                      <span
-                        v-if="getAccountExpiryBadge(acc)"
-                        class="rounded px-1.5 py-0.5 text-[10px] font-medium leading-tight"
-                        :class="getAccountExpiryBadge(acc)!.cls"
-                      >
-                        {{ getAccountExpiryBadge(acc)!.text }}
                       </span>
                       <span class="truncate text-xs text-gray-500 sm:text-sm">
                         {{ acc.uin || '未绑定' }}
@@ -1884,7 +1649,6 @@ async function handleResetSystemConfig() {
                     variant="ghost"
                     class="min-h-[36px] min-w-[36px] !p-2"
                     title="设置"
-                    aria-label="打开账号设置"
                     @click="openSettings(acc)"
                   >
                     <span class="i-carbon-settings" />
@@ -1893,7 +1657,6 @@ async function handleResetSystemConfig() {
                     variant="ghost"
                     class="min-h-[36px] min-w-[36px] !p-2"
                     title="编辑"
-                    aria-label="编辑账号"
                     @click="openEditModal(acc)"
                   >
                     <span class="i-carbon-edit" />
@@ -1902,7 +1665,6 @@ async function handleResetSystemConfig() {
                     variant="ghost"
                     class="min-h-[36px] min-w-[36px] text-red-500 !p-2 dark:text-red-400 hover:text-red-600 dark:hover:text-red-300"
                     title="删除"
-                    aria-label="删除账号"
                     @click="handleDelete(acc)"
                   >
                     <span class="i-carbon-trash-can" />
@@ -1945,7 +1707,7 @@ async function handleResetSystemConfig() {
         </div>
 
         <!-- 策略设置 -->
-        <div v-else-if="activeTab === 'strategy'" class="space-y-4">
+        <div v-else-if="activeTab === 'strategy' && !inRanch" class="space-y-4">
           <div class="flex items-center justify-between">
             <h3 class="flex items-center gap-2 text-lg text-gray-900 font-bold dark:text-gray-100">
               <div class="i-fas-cog text-lg" />
@@ -2170,12 +1932,14 @@ async function handleResetSystemConfig() {
                   label="种植延迟 (秒)"
                   type="number"
                   min="0"
+                  max="60"
                 />
                 <BaseInput
                   v-model.number="localStrategySettings.stealDelaySeconds"
                   label="偷菜延迟 (秒)"
                   type="number"
                   min="0"
+                  max="300"
                 />
               </div>
             </div>
@@ -2218,27 +1982,13 @@ async function handleResetSystemConfig() {
             v-else
             v-model="localAutomationSettings"
             :saving="automationSaving"
+            :in-ranch="inRanch"
+            :ranch-animal-options="ranchAnimalOptions"
             :fertilizer-land-type-options="fertilizerLandTypeOptions"
             :fertilizer-options="fertilizerOptions"
             @save="saveAutomationSettings"
           />
         </div>
-
-        <!-- 卡密管理 -->
-        <CardKeyPanel v-else-if="activeTab === 'cards'" />
-
-        <!-- 用户管理 -->
-        <UsersPanel v-else-if="activeTab === 'users'" />
-        <LoginSettingsPanel v-else-if="activeTab === 'login'" />
-        <HomePageSettings v-else-if="activeTab === 'home'" />
-
-        <!-- 服务器状态 -->
-        <ServerStatusPanel v-else-if="activeTab === 'server'" />
-        <AnnouncementPanel v-else-if="activeTab === 'announcements'" />
-        <VideoTutorialsPanel v-else-if="activeTab === 'videos'" />
-
-        <!-- 账户中心（普通用户） -->
-        <UserAccountPanel v-else-if="activeTab === 'profile'" />
 
         <!-- 系统设置 -->
         <div v-else-if="activeTab === 'system'" class="space-y-4">
@@ -2338,9 +2088,15 @@ async function handleResetSystemConfig() {
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <BaseInput
                     v-model="localSystemConfig.deviceInfo.clientVersion"
-                    label="客户端版本"
+                    label="QQ 客户端版本"
                     type="text"
                     :placeholder="defaultSystemConfig.deviceInfo.clientVersion || '从服务器加载中...'"
+                  />
+                  <BaseInput
+                    v-model="localSystemConfig.wxClientVersion"
+                    label="微信客户端版本"
+                    type="text"
+                    :placeholder="defaultSystemConfig.wxClientVersion || '从服务器加载中...'"
                   />
                   <BaseInput
                     v-model="localSystemConfig.deviceInfo.sysSoftware"
@@ -2388,193 +2144,55 @@ async function handleResetSystemConfig() {
             <div class="min-w-0 space-y-4">
               <section class="farm-card rounded-lg p-4">
                 <div class="mb-4 flex items-start gap-3">
-                  <div class="h-9 w-9 flex shrink-0 items-center justify-center rounded-lg bg-pink-50 text-pink-600 dark:bg-pink-900/25 dark:text-pink-400">
-                    <span class="i-carbon-image text-xl" />
+                  <div class="h-9 w-9 flex shrink-0 items-center justify-center rounded-lg bg-violet-50 text-violet-600 dark:bg-violet-900/25 dark:text-violet-400">
+                    <span class="i-carbon-login text-xl" />
                   </div>
                   <div>
                     <h4 class="text-base text-gray-900 font-bold dark:text-gray-100">
-                      品牌设置
+                      登录设置
                     </h4>
                     <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                      自定义登录页的图标、标题和注册页的购买链接
+                      控制添加账号时可用的扫码登录方式
                     </p>
                   </div>
                 </div>
 
-                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <BaseInput
-                    v-model="localBrand.title"
-                    label="主标题"
-                    type="text"
-                    placeholder="QQ农场智能助手"
-                  />
-                  <BaseInput
-                    v-model="localBrand.pageTitle"
-                    label="网页标题（浏览器标签页）"
-                    type="text"
-                    placeholder="留空使用主标题"
-                  />
-                  <BaseInput
-                    v-model="localBrand.kicker"
-                    label="顶部小字"
-                    type="text"
-                    placeholder="留空则隐藏，如 QQ FARM"
-                  />
-                  <BaseInput
-                    v-model="localBrand.purchaseText"
-                    label="购买链接文字"
-                    type="text"
-                    placeholder="留空则不显示，如：购买卡密"
-                  />
-                  <BaseInput
-                    v-model="localBrand.purchaseUrl"
-                    label="购买链接地址"
-                    type="text"
-                    placeholder="https://..."
-                  />
+                <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div class="border border-gray-200 rounded-lg bg-gray-50/70 p-3 dark:border-gray-700 dark:bg-gray-900/30">
+                    <BaseSwitch v-model="localLoginSettings.wechatQrLogin" label="微信扫码登录" />
+                  </div>
+                  <div class="border border-gray-200 rounded-lg bg-gray-50/70 p-3 dark:border-gray-700 dark:bg-gray-900/30">
+                    <BaseSwitch v-model="localLoginSettings.qqQrLogin" label="QQ扫码登录" />
+                  </div>
                 </div>
 
-                <div class="border border-gray-200 rounded-lg bg-gray-50/70 p-3 dark:border-gray-700 dark:bg-gray-900/30">
-                  <div class="flex flex-wrap items-center gap-3">
-                    <img
-                      v-if="localBrand.icon"
-                      :key="localBrand.icon"
-                      :src="localBrand.icon"
-                      alt="品牌图标预览"
-                      class="h-12 w-12 rounded-xl object-cover"
-                    >
-                    <div
-                      v-else
-                      class="h-12 w-12 flex items-center justify-center rounded-xl bg-white text-2xl text-gray-400 dark:bg-gray-800"
-                    >
-                      <span class="i-carbon-image" />
-                    </div>
-                    <div class="min-w-0 flex-1">
-                      <p class="text-sm text-gray-700 font-medium dark:text-gray-300">
-                        品牌图标
-                      </p>
-                      <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                        支持 PNG / JPG / GIF / WebP，不超过 2MB；用于登录页和侧边栏
-                      </p>
-                    </div>
-                    <div class="flex gap-2">
-                      <input
-                        ref="iconFileInput"
-                        type="file"
-                        accept="image/png,image/jpeg,image/gif,image/webp"
-                        class="hidden"
-                        @change="handleIconFileChange"
-                      >
-                      <BaseButton variant="secondary" size="sm" :loading="iconUploading" @click="triggerIconUpload">
-                        上传图标
-                      </BaseButton>
-                      <BaseButton
-                        v-if="localBrand.icon"
-                        variant="secondary"
-                        size="sm"
-                        :loading="iconUploading"
-                        @click="handleResetIcon"
-                      >
-                        恢复默认
-                      </BaseButton>
-                    </div>
-                  </div>
+                <div
+                  v-if="localLoginSettings.qqQrLogin"
+                  class="grid grid-cols-1 mt-4 gap-3 border border-gray-200 rounded-lg bg-gray-50/70 p-4 sm:grid-cols-2 dark:border-gray-700 dark:bg-gray-900/30"
+                >
+                  <BaseInput
+                    v-model="localLoginSettings.napCatEndpoint"
+                    label="NapCat接口地址"
+                    type="text"
+                    placeholder="http://127.0.0.1:6099"
+                  />
+                  <BaseInput
+                    v-model="localLoginSettings.napCatSignature"
+                    label="NapCat接口签名"
+                    type="password"
+                    placeholder="请输入 NapCat 接口签名"
+                  />
                 </div>
 
                 <div class="mt-3 flex justify-end border-t pt-3 dark:border-gray-700">
                   <BaseButton
                     variant="primary"
                     size="sm"
-                    :loading="brandSaving"
-                    @click="handleSaveBranding"
+                    :loading="loginSettingsSaving"
+                    @click="handleSaveLoginSettings"
                   >
-                    保存品牌设置
+                    保存登录设置
                   </BaseButton>
-                </div>
-              </section>
-
-              <section class="farm-card rounded-lg p-4">
-                <div class="mb-4 flex items-start gap-3">
-                  <div class="h-9 w-9 flex shrink-0 items-center justify-center rounded-lg bg-cyan-50 text-cyan-600 dark:bg-cyan-900/25 dark:text-cyan-400">
-                    <span class="i-carbon-plug text-xl" />
-                  </div>
-                  <div>
-                    <h4 class="text-base text-gray-900 font-bold dark:text-gray-100">
-                      萌卡对接
-                    </h4>
-                    <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                      连接萌卡 NT 框架后，添加账号时可为在线 QQ 一键获取农场授权 Code
-                    </p>
-                  </div>
-                </div>
-
-                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div class="border border-gray-200 rounded-lg bg-gray-50/70 p-3 dark:border-gray-700 dark:bg-gray-900/30">
-                    <BaseSwitch v-model="localMengka.enabled" label="启用萌卡对接" />
-                  </div>
-                  <div class="min-w-0 flex items-center text-xs text-gray-500 dark:text-gray-400">
-                    {{ mengkaStatusText || '启用后 QQ 扫码页签将优先使用萌卡在线账号取码' }}
-                  </div>
-                  <BaseInput
-                    v-model="localMengka.wsHost"
-                    label="萌卡服务地址"
-                    type="text"
-                    placeholder="如 140.210.9.224"
-                  />
-                  <BaseInput
-                    v-model="localMengka.wsPort"
-                    label="WebSocket 端口"
-                    type="text"
-                    placeholder="3001"
-                  />
-                  <BaseInput
-                    v-model="localMengka.token"
-                    label="插件服务令牌"
-                    type="password"
-                    :placeholder="mengkaTokenSet ? '已设置，留空保持不变' : '萌卡正向 WebSocket 服务令牌'"
-                  />
-                </div>
-
-                <div class="mt-3 flex items-center justify-between border-t pt-3 dark:border-gray-700">
-                  <BaseButton variant="outline" size="sm" :loading="mengkaTesting" @click="handleTestMengka">
-                    测试连接
-                  </BaseButton>
-                  <BaseButton variant="primary" size="sm" :loading="mengkaSaving" @click="handleSaveMengkaConfig">
-                    保存萌卡配置
-                  </BaseButton>
-                </div>
-
-                <div class="mt-3 border-t pt-3 dark:border-gray-700">
-                  <div class="flex items-center justify-between">
-                    <p class="text-sm text-gray-900 font-bold dark:text-gray-100">
-                      绑定管理
-                    </p>
-                    <BaseButton variant="ghost" size="sm" :loading="mengkaBindingsLoading" @click="loadMengkaBindings">
-                      刷新
-                    </BaseButton>
-                  </div>
-                  <p v-if="!mengkaBindings.length" class="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                    暂无绑定。用户在添加账号弹窗「扫码登录新 QQ」成功后自动建立绑定
-                  </p>
-                  <div v-else class="mt-2 space-y-2">
-                    <div
-                      v-for="item in mengkaBindings"
-                      :key="item.selfId"
-                      class="flex items-center justify-between gap-2 border border-gray-200 rounded-lg px-3 py-2 text-sm dark:border-gray-700"
-                    >
-                      <div class="min-w-0">
-                        <div class="truncate text-gray-900 font-medium dark:text-gray-100">
-                          {{ item.nickname || item.selfId }}（{{ item.selfId }}）
-                        </div>
-                        <div class="text-xs text-gray-500 dark:text-gray-400">
-                          归属：{{ item.owner }} · {{ formatBindingTime(item.boundAt) }}
-                        </div>
-                      </div>
-                      <BaseButton variant="outline" size="sm" :loading="mengkaUnbindingId === item.selfId" @click="askUnbindMengkaBinding(item)">
-                        解绑
-                      </BaseButton>
-                    </div>
-                  </div>
                 </div>
               </section>
 
@@ -2625,18 +2243,6 @@ async function handleResetSystemConfig() {
                   </BaseButton>
                 </div>
               </section>
-
-              <ConfirmModal
-                :show="showUnbindConfirm"
-                :loading="unbindLoading"
-                title="解绑萌卡账号"
-                :message="unbindTarget ? `确定解绑 ${unbindTarget.nickname || unbindTarget.selfId}（${unbindTarget.selfId}）？解绑后用户 ${unbindTarget.owner} 将无法继续使用该萌卡账号` : ''"
-                confirm-text="确认解绑"
-                type="danger"
-                @close="!unbindLoading && (showUnbindConfirm = false)"
-                @cancel="!unbindLoading && (showUnbindConfirm = false)"
-                @confirm="confirmUnbindMengkaBinding"
-              />
 
               <section class="farm-card rounded-lg p-4">
                 <div class="mb-4 flex items-start gap-3">
@@ -2746,6 +2352,14 @@ async function handleResetSystemConfig() {
             </div>
           </div>
         </div>
+        <CardKeyPanel v-else-if="activeTab === 'cards'" />
+        <UsersPanel v-else-if="activeTab === 'users'" />
+        <LoginSettingsPanel v-else-if="activeTab === 'login'" />
+        <HomePageSettings v-else-if="activeTab === 'home'" />
+        <ServerStatusPanel v-else-if="activeTab === 'server'" />
+        <AnnouncementPanel v-else-if="activeTab === 'announcements'" />
+        <VideoTutorialsPanel v-else-if="activeTab === 'videos'" />
+        <UserAccountPanel v-else-if="activeTab === 'profile'" />
       </div>
     </div>
 

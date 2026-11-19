@@ -12,9 +12,7 @@ import { getPlatformLabel, useAccountStore } from '@/stores/account'
 import { useBagStore } from '@/stores/bag'
 import { useStatusStore } from '@/stores/status'
 import { useToastStore } from '@/stores/toast'
-import { useRouter } from 'vue-router'
 
-const router = useRouter()
 const statusStore = useStatusStore()
 const accountStore = useAccountStore()
 const bagStore = useBagStore()
@@ -26,8 +24,6 @@ const {
   realtimeConnected,
 } = storeToRefs(statusStore)
 const { currentAccountId, currentAccount } = storeToRefs(accountStore)
-const { accounts } = storeToRefs(accountStore)
-const noAccounts = computed(() => accounts.value.length === 0)
 const isOnline = computed(() => !!currentAccount.value?.running && status.value?.connection?.connected === true)
 const { dashboardItems } = storeToRefs(bagStore)
 const logContainer = ref<HTMLElement | null>(null)
@@ -513,22 +509,6 @@ useIntervalFn(updateCountdowns, 1000)
 
 <template>
   <div class="page-stack flex flex-col gap-5">
-    <!-- 首次使用引导：还没有任何游戏账号时展示 -->
-    <section v-if="noAccounts" class="ov-card p-5">
-      <EmptyState
-        title="欢迎使用 QQ 农场智能助手"
-        description="三步开始挂机：① 在设置页添加游戏账号（支持抓包 Code、微信扫码、QQ 扫码）→ ② 配置种植与好友策略 → ③ 启动账号，之后这里会显示实时状态与收益"
-        icon="i-carbon-sprout"
-      >
-        <BaseButton variant="primary" size="sm" @click="router.push('/settings?tab=account')">
-          前往添加账号
-        </BaseButton>
-        <BaseButton variant="secondary" size="sm" @click="router.push('/settings?tab=strategy')">
-          查看种植策略
-        </BaseButton>
-      </EmptyState>
-    </section>
-
     <!-- Overview -->
     <div class="overview-grid">
       <!-- 账号：身份、在线状态与等级进度 -->
@@ -566,7 +546,7 @@ useIntervalFn(updateCountdowns, 1000)
         </div>
 
         <div class="ov-account__foot">
-          <span>会话效率 <b>{{ expRate }}</b></span>
+          <span>本次经验/时 <b>{{ expRate }}</b></span>
           <LevelForecast v-if="isOnline" class="ov-forecast" :forecast="status?.levelForecast" />
         </div>
       </section>
@@ -723,7 +703,7 @@ useIntervalFn(updateCountdowns, 1000)
       <div class="min-w-0 flex flex-col gap-6 md:w-1/4 md:self-start">
         <!-- Next Checks -->
         <div class="flex flex-col farm-card rounded-2xl bg-white p-6 shadow-md dark:bg-gray-800">
-          <h3 class="mb-4 flex items-center gap-2 text-lg font-medium font-display">
+          <h3 class="mb-4 flex items-center gap-2 text-lg font-display font-medium">
             <span class="i-carbon-time" /> <span>下次巡查倒计时</span>
           </h3>
           <div class="flex flex-col justify-center gap-4">
@@ -732,7 +712,7 @@ useIntervalFn(updateCountdowns, 1000)
                 <span class="i-carbon-sprout text-lg text-green-500" />
                 <span>农场</span>
               </div>
-              <div class="text-lg font-bold tabular-nums">
+              <div class="text-lg tabular-nums font-bold">
                 {{ nextFarmCheck }}
               </div>
             </div>
@@ -741,7 +721,7 @@ useIntervalFn(updateCountdowns, 1000)
                 <span class="i-carbon-collaborate text-lg text-blue-500" />
                 <span>好友任务</span>
               </div>
-              <div class="text-lg font-bold tabular-nums">
+              <div class="text-lg tabular-nums font-bold">
                 {{ nextFriendCheck }}
               </div>
             </div>
@@ -750,7 +730,7 @@ useIntervalFn(updateCountdowns, 1000)
 
         <!-- Operations Grid -->
         <div class="farm-card rounded-2xl bg-white p-5 shadow-md dark:bg-gray-800">
-          <h3 class="mb-3 flex items-center gap-2 text-lg font-medium font-display">
+          <h3 class="mb-3 flex items-center gap-2 text-lg font-display font-medium">
             <span class="i-carbon-chart-column" /> <span>今日统计</span>
           </h3>
           <EmptyState
@@ -828,7 +808,7 @@ useIntervalFn(updateCountdowns, 1000)
   margin: 0;
   color: var(--ui-muted);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--fw-600);
   line-height: 1.4;
 }
 
@@ -886,7 +866,7 @@ useIntervalFn(updateCountdowns, 1000)
   overflow: hidden;
   color: var(--ui-ink);
   font-size: 18px;
-  font-weight: 700;
+  font-weight: var(--fw-700);
   line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -899,7 +879,7 @@ useIntervalFn(updateCountdowns, 1000)
   color: var(--ui-blue);
   background: var(--ui-blue-soft);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: var(--fw-700);
   line-height: 20px;
   font-variant-numeric: tabular-nums;
 }
@@ -920,7 +900,7 @@ useIntervalFn(updateCountdowns, 1000)
   gap: 5px;
   padding: 1px 9px 1px 7px;
   border-radius: 999px;
-  font-weight: 600;
+  font-weight: var(--fw-600);
   line-height: 20px;
 }
 
@@ -967,7 +947,7 @@ useIntervalFn(updateCountdowns, 1000)
 .ov-exp__value b {
   margin-left: 6px;
   color: var(--ui-ink);
-  font-weight: 700;
+  font-weight: var(--fw-700);
 }
 
 .ov-exp__track {
@@ -996,7 +976,7 @@ useIntervalFn(updateCountdowns, 1000)
 
 .ov-account__foot b {
   color: var(--ui-ink);
-  font-weight: 600;
+  font-weight: var(--fw-600);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1042,7 +1022,7 @@ useIntervalFn(updateCountdowns, 1000)
   overflow: hidden;
   color: var(--ui-ink);
   font-size: 20px;
-  font-weight: 700;
+  font-weight: var(--fw-700);
   line-height: 1.25;
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
@@ -1144,7 +1124,7 @@ useIntervalFn(updateCountdowns, 1000)
   min-width: 2.5em;
   color: var(--ui-muted);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: var(--fw-600);
   white-space: nowrap;
 }
 

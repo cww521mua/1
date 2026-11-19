@@ -141,6 +141,8 @@ function createWorkerManager(options: WorkerManagerOptions) {
                 systemTimeZone: initialConfigSnapshot.systemTimeZone,
                 systemServerUrl: initialConfigSnapshot.systemServerUrl,
                 systemClientVersion: initialConfigSnapshot.systemClientVersion,
+                systemWxClientVersion: initialConfigSnapshot.systemWxClientVersion,
+                systemDeviceInfo: initialConfigSnapshot.systemDeviceInfo,
             },
         });
         child.send({ type: 'config_sync', config: initialConfigSnapshot });
@@ -266,9 +268,7 @@ function createWorkerManager(options: WorkerManagerOptions) {
 
             if (profile.name) {
                 const newNick = String(profile.name).trim();
-                // 游戏为新建农场号自动生成的初始昵称（教学文案）不同步为账号昵称
-                const isPlaceholderNick = /创建账号|开启智慧农耕之旅/.test(newNick);
-                if (newNick && !isPlaceholderNick && newNick !== '未知' && newNick !== '未登录') {
+                if (newNick && newNick !== '未知' && newNick !== '未登录') {
                     if (worker.nick !== newNick) {
                         const oldNick = worker.nick;
                         worker.nick = newNick;
@@ -457,59 +457,6 @@ function createWorkerManager(options: WorkerManagerOptions) {
                 accountName: worker.name,
                 friendCount: saved.length,
             });
-        } else if (msg.type === 'friend_gid_seed_check') {
-            // 登录后处理好友 GID 种子：仅 QQ 生效。
-            // 抓包会话快照通常拿不到账号自身 gid（档案 key），抓包完成时先内存暂存，
-            // 此处消费暂存并以 worker 上报的自身 gid 落档；账号无好友数据时优先用暂存注入，其次查本地档案
-            const selfGid = Number(msg.selfGid) || 0;
-            const platform = String(msg.platform || 'qq');
-            if (platform === 'qq' && selfGid > 0) {
-                const {
-                    getKnownFriendGids,
-                    setKnownFriendGids,
-                    findQqFriendGidArchive,
-                    saveQqFriendGidArchive,
-                    takePendingCaptureGids,
-                } = require('../models/store');
-                const archiveKey = String(Math.floor(selfGid));
-                const pendingGids: number[] = takePendingCaptureGids(accountId);
-                if (pendingGids.length > 0) {
-                    const archived: number[] = saveQqFriendGidArchive(archiveKey, pendingGids);
-                    log('好友', '本次抓包好友 GID 已写入本地档案', {
-                        accountId: String(accountId),
-                        accountName: worker.name,
-                        archiveKey,
-                        archivedCount: archived.length,
-                    });
-                }
-                const currentKnown: number[] = getKnownFriendGids(accountId) || [];
-                if (currentKnown.length === 0) {
-                    let seeded: number[] = [];
-                    let seedSource = '';
-                    if (pendingGids.length > 0) {
-                        seeded = setKnownFriendGids(accountId, pendingGids);
-                        seedSource = '本次抓包暂存';
-                    } else {
-                        const archive = findQqFriendGidArchive(archiveKey);
-                        if (archive && archive.gids.length > 0) {
-                            seeded = setKnownFriendGids(accountId, archive.gids);
-                            seedSource = '本地好友档案';
-                        }
-                    }
-                    if (seeded.length > 0) {
-                        worker.process.send({
-                            type: 'config_sync',
-                            config: buildConfigSnapshotForAccount(accountId),
-                        });
-                        log('好友', `已从${seedSource}导入 ${seeded.length} 个好友 GID`, {
-                            accountId: String(accountId),
-                            accountName: worker.name,
-                            friendCount: seeded.length,
-                            archiveKey,
-                        });
-                    }
-                }
-            }
         } else if (msg.type === 'push_notify') {
             const title = String(msg.title || '').trim();
             const content = String(msg.content || '').trim();

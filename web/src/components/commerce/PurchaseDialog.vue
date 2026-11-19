@@ -2,11 +2,13 @@
 import type { MallGoodsDto } from '@/stores/commerce'
 import { NButton } from 'naive-ui/es/button'
 import { computed, ref, watch } from 'vue'
+import { purchaseMaxCount } from '@/utils/purchase-count'
 import CommerceItemImage from './CommerceItemImage.vue'
 
 const props = defineProps<{
   open: boolean
   goods: MallGoodsDto | null
+  limitLabel?: string
   pending?: boolean
 }>()
 
@@ -16,7 +18,10 @@ const emit = defineEmits<{
 }>()
 
 const count = ref(1)
-const maxCount = computed(() => Math.max(1, Math.min(9999, props.goods?.limit?.remaining ?? 9999)))
+const maxCount = computed(() => purchaseMaxCount({
+  limitRemaining: props.goods?.limit?.remaining ?? null,
+  costs: props.goods?.isFree ? [] : [{ id: props.goods?.price?.id, count: props.goods?.price?.count, balance: props.goods?.price?.balance }],
+}))
 const totalCost = computed(() => (props.goods?.price.count || 0) * count.value)
 const balanceUnknown = computed(() => !props.goods?.isFree && props.goods?.price.balance == null)
 const insufficient = computed(() => {
@@ -25,9 +30,15 @@ const insufficient = computed(() => {
 })
 
 watch(() => [props.open, props.goods?.id], () => count.value = 1)
+watch(maxCount, () => setCount(count.value))
 
 function setCount(value: number) {
-  count.value = Math.min(maxCount.value, Math.max(1, Math.floor(value) || 1))
+  count.value = Math.max(1, Math.min(maxCount.value, Math.floor(value) || 1))
+}
+function inputCount(event: Event) {
+  const input = event.target as HTMLInputElement
+  setCount(Number(input.value))
+  input.value = String(count.value)
 }
 </script>
 
@@ -57,11 +68,11 @@ function setCount(value: number) {
         </button>
       </header>
 
-      <div class="purchase-body">
+      <div class="purchase-body dialog-scroll">
         <div class="purchase-section-label">
           每份包含<span v-if="goods.rewards.length > 1"> · {{ goods.rewards.length }} 件</span>
         </div>
-        <ul class="purchase-rewards">
+        <ul class="purchase-rewards dialog-scroll">
           <li v-for="reward in goods.rewards" :key="reward.id">
             <CommerceItemImage :src="reward.image" :alt="reward.name" size="sm" />
             <span class="purchase-rewards__name">{{ reward.name }}</span>
@@ -72,13 +83,13 @@ function setCount(value: number) {
         <div class="purchase-row">
           <div>
             <span class="purchase-row__label">购买数量</span>
-            <small v-if="goods.limit">还可购买 {{ maxCount }} 份</small>
+            <small v-if="goods.limit">{{ limitLabel || '限购' }} · 还可购买 {{ maxCount }} 份</small>
           </div>
           <div class="stepper">
             <button type="button" title="减少" aria-label="减少" :disabled="pending || count <= 1" @click="setCount(count - 1)">
               <span class="i-carbon-subtract" />
             </button>
-            <input :value="count" inputmode="numeric" aria-label="购买数量" :disabled="pending" @input="setCount(Number(($event.target as HTMLInputElement).value))">
+            <input :value="count" inputmode="numeric" aria-label="购买数量" :disabled="pending || maxCount < 1" @input="inputCount">
             <button type="button" title="增加" aria-label="增加" :disabled="pending || count >= maxCount" @click="setCount(count + 1)">
               <span class="i-carbon-add" />
             </button>
@@ -109,7 +120,7 @@ function setCount(value: number) {
         <NButton :disabled="pending" @click="emit('close')">
           取消
         </NButton>
-        <NButton type="primary" :loading="pending" :disabled="pending || insufficient || balanceUnknown || !goods.purchasable" @click="emit('confirm', count)">
+        <NButton type="primary" :loading="pending" :disabled="pending || maxCount < 1 || insufficient || balanceUnknown || !goods.purchasable" @click="emit('confirm', count)">
           {{ pending ? '购买中' : goods.isFree ? '确认领取' : '确认购买' }}
         </NButton>
       </footer>
@@ -168,7 +179,7 @@ function setCount(value: number) {
   margin: 0;
   overflow: hidden;
   font-size: 17px;
-  font-weight: 700;
+  font-weight: var(--fw-700);
   line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -208,7 +219,7 @@ function setCount(value: number) {
   border-radius: 5px;
   color: var(--ui-danger);
   background: var(--ui-danger-soft);
-  font-weight: 600;
+  font-weight: var(--fw-600);
   line-height: 18px;
 }
 
@@ -233,14 +244,15 @@ function setCount(value: number) {
   min-height: 0;
   flex-direction: column;
   gap: 14px;
-  padding: 16px 20px 4px;
+  margin-inline: var(--ui-dialog-scroll-inset);
+  padding: 16px calc(20px - var(--ui-dialog-scroll-inset)) 4px;
   overflow-y: auto;
 }
 
 .purchase-section-label {
   color: var(--ui-muted);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: var(--fw-600);
 }
 
 .purchase-rewards {
@@ -248,7 +260,8 @@ function setCount(value: number) {
   max-height: 232px;
   gap: 2px;
   margin: -6px 0 0;
-  padding: 6px;
+  padding-block: 6px;
+  padding-inline-start: 6px;
   overflow-y: auto;
   border-radius: var(--ui-radius-control);
   background: var(--ui-surface-soft);
@@ -300,7 +313,7 @@ function setCount(value: number) {
 
 .purchase-row__label {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--fw-600);
 }
 
 .purchase-row small {
@@ -365,7 +378,7 @@ function setCount(value: number) {
   color: var(--ui-ink);
   background: transparent;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: var(--fw-600);
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
