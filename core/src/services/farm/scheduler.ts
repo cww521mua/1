@@ -23,6 +23,7 @@ const {
     ALL_FERTILIZER_LAND_TYPES,
 } = require('./land-analysis');
 const { autoPlantEmptyLands, getRemainingPlantDelayMs, runFertilizerByConfig } = require('./planting');
+const { isRipeningOnlyMode, runRipeningFertilizer } = require('./ripening');
 const { checkAndBuyFertilizerBoth } = require('../mall');
 // 延迟加载以打破循环依赖: visit-strategy → farm/index → scheduler → visit-strategy
 function inFarmQuietHours() {
@@ -83,6 +84,8 @@ async function checkFarm(): Promise<boolean> {
 
 async function runMultiSeasonFertilizer(growingLandIds: any[], propagateErrors: boolean = false): Promise<void> {
     if (!isAutomationOn('fertilizer_multi_season')) return;
+    const mode = getAutomation().fertilizer;
+    if (mode === 'none' || isRipeningOnlyMode(mode)) return;
     const multiSeasonTargets: number[] = [...new Set(
         (Array.isArray(growingLandIds) ? growingLandIds : []).map((v: any) => toNum(v)).filter(Boolean),
     )];
@@ -430,11 +433,11 @@ async function runFarmOperation(
                 if (propagateErrors) throw e;
             }
         }
-        if (fertilizerConfig === 'smart') {
+        if (fertilizerConfig === 'smart' || isRipeningOnlyMode(fertilizerConfig)) {
             try {
-                const result = await runFertilizerByConfig([], { skipNormal: true, propagateErrors });
-                if (result.organic > 0) {
-                    actions.push(`有机肥${result.organic}`);
+                const count = await runRipeningFertilizer(getAutomation(), undefined, propagateErrors);
+                if (count > 0) {
+                    actions.push(`催熟${count}`);
                     await harvestMatureOwnLandsOnce(actions, propagateErrors);
                 }
             } catch (e: any) {

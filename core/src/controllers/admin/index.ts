@@ -32,6 +32,7 @@ const { mountCommerceRoutes } = require('./commerce-routes');
 const { mountWxLoginRoutes } = require('./wx-login-routes');
 const { mountQqLoginRoutes } = require('./qq-login-routes');
 const { mountCaptureRoutes, setEmbeddedCapture } = require('./capture-routes');
+const { mountGiftCodeRoutes } = require('./giftcode-routes');
 const { createCaptureCore } = require('../../capture/index');
 const {
     setupSocketIO,
@@ -187,6 +188,7 @@ function startAdminServer(dataProvider: any): void {
     mountMengkaRoutes(app, ctx);
     mountActivityCenterRoutes(app, ctx);
     mountCommerceRoutes(app, ctx);
+    mountGiftCodeRoutes(app, ctx);
 
     // SPA fallback
     app.get('*', (req: any, res: any) => {

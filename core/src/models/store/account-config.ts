@@ -143,7 +143,7 @@ function applyConfigSnapshot(snapshot: Record<string, any> | undefined, options:
         for (const [k, v] of Object.entries(cfg.automation)) {
             if ((next.automation as any)[k] === undefined) continue;
             if (k === 'fertilizer') {
-                const allowed = ['both', 'normal', 'organic', 'smart', 'none'];
+                const allowed = ['both', 'normal', 'organic', 'smart', 'none', 'normal_ripen', 'organic_ripen'];
                 (next.automation as any)[k] = allowed.includes(v as string) ? v : (next.automation as any)[k];
             } else if (k === 'fertilizer_land_types') {
                 (next.automation as any)[k] = normalizeFertilizerLandTypes(v, next.automation.fertilizer_land_types);
@@ -151,6 +151,14 @@ function applyConfigSnapshot(snapshot: Record<string, any> | undefined, options:
                 (next.automation as any)[k] = normalizeRanchSetting(k, v);
             } else if (k === 'fertilizer_smart_seconds') {
                 (next.automation as any)[k] = Math.max(30, Math.min(3600, Number(v) || 300));
+            } else if (k === 'yishu_scan_friend_limit') {
+                (next.automation as any)[k] = Math.max(1, Math.min(200, Number.parseInt(String(v), 10) || 50));
+            } else if (k === 'yishu_scan_interval_minutes') {
+                (next.automation as any)[k] = Math.max(5, Math.min(720, Number.parseInt(String(v), 10) || 120));
+            } else if (k === 'yishu_sell_min_count') {
+                (next.automation as any)[k] = Math.max(1, Math.min(10000, Number.parseInt(String(v), 10) || 1));
+            } else if (k === 'yishu_sell_after_time') {
+                (next.automation as any)[k] = /^\d{2}:\d{2}$/.test(String(v || '')) ? String(v) : '';
             } else {
                 (next.automation as any)[k] = !!v;
             }

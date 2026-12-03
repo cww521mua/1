@@ -60,6 +60,7 @@ async function loadProto(): Promise<void> {
         getResourcePath('proto', 'mutantpb.proto'),
         getResourcePath('proto', 'miscpb.proto'),
         getResourcePath('proto', 'achievepb.proto'),
+        getResourcePath('proto', 'giftcode.proto'),
     ], { keepCase: true });
 
     // 网关
@@ -197,6 +198,7 @@ async function loadProto(): Promise<void> {
     types.GetIllustratedListV2Reply = root.lookupType('gamepb.illustratedpb.GetIllustratedListV2Reply');
     types.GetIllustratedLevelListV2Request = root.lookupType('gamepb.illustratedpb.GetIllustratedLevelListV2Request');
     types.GetIllustratedLevelListV2Reply = root.lookupType('gamepb.illustratedpb.GetIllustratedLevelListV2Reply');
+    types.IllustratedRewardRedDotNotifyV2 = root.lookupType('gamepb.illustratedpb.IllustratedRewardRedDotNotifyV2');
     types.ClaimAllRewardsV2Request = root.lookupType('gamepb.illustratedpb.ClaimAllRewardsV2Request');
     types.ClaimAllRewardsV2Reply = root.lookupType('gamepb.illustratedpb.ClaimAllRewardsV2Reply');
     types.ClearNewUnlockedFruitsV2Request = root.lookupType('gamepb.illustratedpb.ClearNewUnlockedFruitsV2Request');
@@ -295,6 +297,22 @@ async function loadProto(): Promise<void> {
     }
     types.CharityRedFlowerProgressRewardResult = root.lookupType('gamepb.activitypb.CharityRedFlowerProgressRewardResult');
     types.ActivityOperateReply = root.lookupType('gamepb.activitypb.ActivityOperateReply');
+    // 以薯换福：请求类型走 Operate 的 cmd 槽位，状态槽在 ActivityData.field 130。
+    for (const name of [
+        'ActivityData',
+        'YshfState',
+        'YshfCatalog',
+        'YshfClaimSeedRequest',
+        'YshfShopQueryRequest',
+        'YshfSellRequest',
+        'YshfExchangeRequest',
+        'YshfRecordRequest',
+        'YshfClaimCommissionRequest',
+        'YshfCatalogRequest',
+        'YshfShareRequest',
+    ]) {
+        types[name] = root.lookupType(`gamepb.activitypb.${name}`);
+    }
     types.GetWeatherStatusRequest = root.lookupType('gamepb.weatherpb.GetWeatherStatusRequest');
     types.GetWeatherStatusReply = root.lookupType('gamepb.weatherpb.GetWeatherStatusReply');
     types.GetSeasonInfoRequest = root.lookupType('gamepb.seasonpb.GetSeasonInfoRequest');
@@ -406,6 +424,12 @@ async function loadProto(): Promise<void> {
     // Misc
     types.GetFollowGiftStatusRequest = root.lookupType('gamepb.miscpb.GetFollowGiftStatusRequest');
     types.GetFollowGiftStatusReply = root.lookupType('gamepb.miscpb.GetFollowGiftStatusReply');
+
+    // 口令 / 礼包码兑换（设置 → 口令码兑换）
+    // CoreItem 是 corepb.Item 的短名：口令回包按 items 解，其它模块也可能复用。
+    types.CoreItem = root.lookupType('corepb.Item');
+    types.GiftCodeRedeemRequest = root.lookupType('gamepb.giftcode.RedeemGiftCodeRequest');
+    types.GiftCodeRedeemReply = root.lookupType('gamepb.giftcode.RedeemGiftCodeReply');
 
     // 分享（补充）
     types.GetInviteAwardRequest = root.lookupType('gamepb.sharepb.GetInviteAwardRequest');

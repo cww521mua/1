@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { SettingsState } from '@/stores/setting'
 import { NCheckbox, NCheckboxGroup } from 'naive-ui/es/checkbox'
+import { computed } from 'vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
@@ -41,6 +42,24 @@ const emit = defineEmits<{
 }>()
 
 const settings = defineModel<AutomationSettingsFormModel>({ required: true })
+
+// 出售时间：30 分钟一档，空串 = 不限。到点之后每一轮自动任务都会按原逻辑卖，
+// 不是一次性定时任务，所以不需要秒级精度，也不存在调度卡点失败的问题。
+const sellTimeOptions = computed(() => {
+  const options: Array<{ label: string, value: string }> = [
+    { label: '不限时段（随时可卖）', value: '' },
+  ]
+  for (let minutes = 0; minutes < 24 * 60; minutes += 30) {
+    const label = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+    options.push({ label, value: label })
+  }
+  return options
+})
+
+const ripeningOnly = computed(() => ['normal_ripen', 'organic_ripen'].includes(settings.value.automation.fertilizer ?? 'none'))
+const ripeningEnabled = computed(() => ripeningOnly.value || settings.value.automation.fertilizer === 'smart')
+const ripeningFertilizerLabel = computed(() => settings.value.automation.fertilizer === 'normal_ripen' ? '普通化肥' : '有机化肥')
+
 const ranchSwitches = [
   ['ranch_harvest', '自动收获'],
   ['ranch_produce', '自动生产'],
@@ -57,6 +76,7 @@ const ranchSwitches = [
   ['ranch_task', '自动领取任务奖励'],
   ['ranch_share', '每日分享礼包'],
   ['ranch_daily_benefit', '每日商城福利'],
+  ['ranch_muge', '牧歌初启奖励'],
 ] as const
 const ranchFriendSwitches = [
   ['ranch_friend_steal', '自动偷取产物'],
@@ -158,6 +178,9 @@ const ranchStrategies = [
               <BaseSwitch v-model="settings.automation.farm_push" class="automation-setting-item" label="推送触发巡田" />
             </div>
             <div class="automation-setting-item">
+              <BaseSwitch v-model="settings.automation.farm_illustrated" label="自动领取图鉴奖励" />
+            </div>
+            <div class="automation-setting-item">
               <BaseSwitch v-model="settings.automation.skip_own_weed_bug" class="automation-setting-item" label="巡田时跳过一键务农" />
             </div>
             <div class="automation-setting-item">
@@ -206,7 +229,7 @@ const ranchStrategies = [
               <BaseSwitch v-model="settings.automation.fertilizer_buy_normal" class="automation-setting-item" label="自动购买无机化肥" />
             </div>
             <div class="automation-setting-item">
-              <BaseSwitch v-model="settings.automation.fertilizer_multi_season" class="automation-setting-item" label="多季补肥" />
+              <BaseSwitch v-model="settings.automation.fertilizer_multi_season" class="automation-setting-item" label="多季补肥" :disabled="ripeningOnly" />
             </div>
             <div class="automation-setting-item">
               <BaseSwitch v-model="settings.automation.show_manual_fertilizer" class="automation-setting-item" label="显示手动施肥按钮" />
@@ -264,7 +287,7 @@ const ranchStrategies = [
           <div class="mt-3 space-y-3">
             <BaseSelect v-model="settings.automation.fertilizer" label="施肥策略" :options="fertilizerOptions" />
             <div
-              v-if="settings.automation.fertilizer === 'smart'"
+              v-if="ripeningEnabled"
               class="flex flex-wrap gap-4 rounded-lg bg-amber-50 p-3 text-sm dark:bg-amber-900/20"
             >
               <BaseInput
@@ -276,7 +299,10 @@ const ranchStrategies = [
                 class="w-40"
               />
               <span class="flex items-end pb-2 text-xs text-gray-500 dark:text-gray-400">
-                距离成熟时间 ≤ 此秒数时施有机肥（默认 300 秒）
+                距成熟时间 ≤ {{ settings.automation.fertilizer_smart_seconds || 300 }} 秒时施{{ ripeningFertilizerLabel }}（默认 300 秒）。
+                <template v-if="ripeningOnly">
+                  只在巡田时催熟，不在播种后提前施肥；每季独立判断，不受「多季补肥」开关影响。
+                </template>
               </span>
             </div>
           </div>
@@ -420,6 +446,120 @@ const ranchStrategies = [
           </div>
           <p v-else class="mt-3 text-xs text-gray-500 dark:text-gray-400">
             到货提醒可单独开启；购买提醒需先打开自动购买。
+          </p>
+        </section>
+
+        <section class="farm-card rounded-2xl p-4">
+          <div class="mb-4 flex items-start gap-3">
+            <div class="h-9 w-9 flex shrink-0 items-center justify-center rounded-lg bg-green-50 text-green-600 dark:bg-green-900/25 dark:text-green-400">
+              <span class="i-carbon-calendar text-xl" />
+            </div>
+            <div>
+              <h4 class="text-base text-gray-900 font-bold dark:text-gray-100">
+                节令日历
+              </h4>
+              <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                领取节令与季度奖励、自动答题（只在服务端判定可做时才发请求）
+              </p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div class="automation-setting-item">
+              <BaseSwitch v-model="settings.automation.solar_calendar_claim_events" label="自动领取节令直达奖励" />
+            </div>
+            <div class="automation-setting-item">
+              <BaseSwitch v-model="settings.automation.solar_calendar_claim_seasons" label="自动领取季度奖励" />
+            </div>
+            <div class="automation-setting-item">
+              <BaseSwitch v-model="settings.automation.solar_calendar_answer_quiz" label="自动节令答题（仅官方标注过答案的）" />
+            </div>
+          </div>
+          <p class="mt-3 text-xs text-gray-500 leading-relaxed dark:text-gray-400">
+            半小时检查一次，三步排队执行、项间隔 800ms，一轮最多领 5 个节令、答 3 题、领 3 个季度，剩下的下一轮接着做。答题只提交官方活动配置里标注过答案的节令，没有标注就一行跳过、绝不动手写请求，因为答错要锁到第二天——那种题请在「节令日历」页面自己点，页面上已经把「正确答案」标出来了。
+          </p>
+        </section>
+
+        <section class="farm-card rounded-2xl p-4">
+          <div class="mb-4 flex items-start gap-3">
+            <div class="h-9 w-9 flex shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-900/25 dark:text-amber-400">
+              <span class="i-carbon-gift text-xl" />
+            </div>
+            <div>
+              <h4 class="text-base text-gray-900 font-bold dark:text-gray-100">
+                牧歌初启
+              </h4>
+              <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                四类奖励领取与人格结算，只在服务端判定可做时才发请求
+              </p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div class="automation-setting-item">
+              <BaseSwitch v-model="settings.automation.muge_claim_rewards" label="自动领取四类奖励（全服档位 / 好友助力 / 手册任务 / 手册积分档位）" />
+            </div>
+            <div class="automation-setting-item">
+              <BaseSwitch v-model="settings.automation.muge_finish_survey" label="答完题后自动结算人格并领首次分享奖励" />
+            </div>
+          </div>
+          <p class="mt-3 text-xs text-gray-500 leading-relaxed dark:text-gray-400">
+            半小时检查一次，四类领取排队执行、笔间隔 800ms。人格测试<strong>不会替你选答案</strong>：10 题全部作答是服务端结算的前置条件，只有你已经在游戏里答完、却没按结算时才会结算，随后领一次性的首次分享奖励。牧歌是农场场景的活动，全程不切场景；整个任务串进和农场/牧场同一把全局锁，任务之间留 1500ms 缝，不会并发抢连接。
+          </p>
+        </section>
+
+        <section class="farm-card rounded-2xl p-4">
+          <div class="mb-4 flex items-start gap-3">
+            <div class="h-9 w-9 flex shrink-0 items-center justify-center rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-900/25 dark:text-rose-400">
+              <span class="i-carbon-crop-growth text-xl" />
+            </div>
+            <div>
+              <h4 class="text-base text-gray-900 font-bold dark:text-gray-100">
+                以薯换福
+              </h4>
+              <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                领种子、分享、收提成与卖薯比价
+              </p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div class="automation-setting-item">
+              <BaseSwitch v-model="settings.automation.yishu_claim_seed" label="每日自动领取红薯种子" />
+            </div>
+            <div class="automation-setting-item">
+              <BaseSwitch v-model="settings.automation.yishu_share" label="每日自动分享铺子（触发暴击涨价）" />
+            </div>
+            <div class="automation-setting-item">
+              <BaseSwitch v-model="settings.automation.yishu_claim_commission" label="自动领取小铺收购提成" />
+            </div>
+            <div class="automation-setting-item">
+              <BaseSwitch v-model="settings.automation.yishu_auto_sell" label="红薯成熟后自动卖薯（按好友收购价从高到低）" />
+            </div>
+          </div>
+
+          <div v-if="settings.automation.yishu_auto_sell" class="mt-3 rounded-lg bg-rose-50 p-3 space-y-3 dark:bg-rose-900/10">
+            <div class="text-sm text-gray-800 font-medium dark:text-gray-200">
+              卖薯比价
+            </div>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <BaseInput v-model.number="settings.automation.yishu_scan_friend_limit" label="参与比价的好友数上限" type="number" min="1" max="200" />
+              <BaseInput v-model.number="settings.automation.yishu_scan_interval_minutes" label="两次比价间隔 (分钟)" type="number" min="5" max="720" />
+              <BaseInput v-model.number="settings.automation.yishu_sell_min_count" label="起卖数量 (个)" type="number" min="1" max="10000" />
+              <BaseSelect
+                v-model="settings.automation.yishu_sell_after_time"
+                label="开始售卖时间"
+                :options="sellTimeOptions"
+              />
+            </div>
+            <BaseSwitch v-model="settings.automation.yishu_sell_fallback_own" label="好友铺子都收满时，剩下的卖给自己铺子" />
+            <p class="text-xs text-gray-500 dark:text-gray-400">
+              「开始售卖时间」不是精准卡点：选了 23:00，就是过了 23:00 之后每一轮自动任务（10 分钟一次）都按上面的逻辑卖。等晚一点的好处是好友当天基本都分享过、暴击加成已经加上，价格排在前面；代价是高价铺子的额度可能被别人先吃满，届时会按价格往下找。留空表示不限时段。
+            </p>
+          </div>
+
+          <p class="mt-3 text-xs text-gray-500 leading-relaxed dark:text-gray-400">
+            10 分钟检查一次：今日还没领种子、还没分享才各发一次写。背包里蜜薯达到「起卖数量」才进入比价，比价按「两次比价间隔」节流，间隔内复用上一轮的排序。卖薯按成交价（基础价 + 加成）从高到低贪心：最高价那家额度够就卖给它，不够就吃满额度再换第二高；单轮最多切 3 家铺子、笔间隔 1200ms，剩下的留到下一轮。提成是好友把蜜薯卖进你铺子后产生的，到账后自动领，一轮一次、没有可领就跳过。整个任务串进和农场/牧场同一把全局锁，不会和别的自动化抢连接。
           </p>
         </section>
       </div>

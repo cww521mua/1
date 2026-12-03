@@ -12,6 +12,7 @@ const STORE_FILE: string = getDataFile('store.json');
 const ACCOUNTS_FILE: string = getDataFile('accounts.json');
 const configStorage = createConfigStorage(STORE_FILE);
 const KNOWN_FRIEND_GIDS_DIR: string = getDataFile('known_friend_gids');
+const YISHU_SHARE_KEYS_DIR: string = getDataFile('yishu_share_keys');
 
 const ALLOWED_PLANTING_STRATEGIES: PlantingStrategy[] = ['preferred', 'level', 'max_exp', 'max_fert_exp', 'max_profit', 'max_fert_profit', 'bag_priority'];
 const ALLOWED_BAG_SEED_FALLBACK_STRATEGIES: BagSeedFallbackStrategy[] = ALLOWED_PLANTING_STRATEGIES.filter((s): s is BagSeedFallbackStrategy => s !== 'bag_priority');
@@ -122,6 +123,21 @@ const DEFAULT_ACCOUNT_CONFIG: AccountConfig = {
         fertilizer_smart_seconds: 300,
         skip_own_weed_bug: true,
         show_manual_fertilizer: true,
+        farm_illustrated: true,
+        solar_calendar_claim_events: true,
+        solar_calendar_claim_seasons: true,
+        solar_calendar_answer_quiz: true,
+        muge_claim_rewards: true,
+        muge_finish_survey: true,
+        yishu_claim_seed: true,
+        yishu_share: true,
+        yishu_auto_sell: true,
+        yishu_claim_commission: true,
+        yishu_sell_fallback_own: true,
+        yishu_scan_friend_limit: 50,
+        yishu_scan_interval_minutes: 120,
+        yishu_sell_min_count: 1,
+        yishu_sell_after_time: '14:00',
     },
     plantingStrategy: 'max_exp',
     preferredSeedId: 0,
@@ -396,7 +412,7 @@ function normalizeAccountConfig(input: unknown, fallback: AccountConfig = accoun
         for (const [k, v] of Object.entries(src.automation)) {
             if (!ALLOWED_AUTOMATION_KEYS.has(k)) continue;
             if (k === 'fertilizer') {
-                const allowed = ['both', 'normal', 'organic', 'smart', 'none'];
+                const allowed = ['both', 'normal', 'organic', 'smart', 'none', 'normal_ripen', 'organic_ripen'];
                 (cfg.automation as any)[k] = allowed.includes(v as string) ? v : cfg.automation[k as keyof AutomationConfig];
             } else if (k === 'fertilizer_land_types') {
                 cfg.automation.fertilizer_land_types = normalizeFertilizerLandTypes(v, cfg.automation.fertilizer_land_types);
@@ -404,6 +420,14 @@ function normalizeAccountConfig(input: unknown, fallback: AccountConfig = accoun
                 (cfg.automation as any)[k] = normalizeRanchSetting(k, v);
             } else if (k === 'fertilizer_smart_seconds') {
                 cfg.automation.fertilizer_smart_seconds = Math.max(30, Math.min(3600, Number(v) || 300));
+            } else if (k === 'yishu_scan_friend_limit') {
+                (cfg.automation as any)[k] = Math.max(1, Math.min(200, Number.parseInt(String(v), 10) || 50));
+            } else if (k === 'yishu_scan_interval_minutes') {
+                (cfg.automation as any)[k] = Math.max(5, Math.min(720, Number.parseInt(String(v), 10) || 120));
+            } else if (k === 'yishu_sell_min_count') {
+                (cfg.automation as any)[k] = Math.max(1, Math.min(10000, Number.parseInt(String(v), 10) || 1));
+            } else if (k === 'yishu_sell_after_time') {
+                (cfg.automation as any)[k] = /^\d{2}:\d{2}$/.test(String(v || '')) ? String(v) : '';
             } else {
                 (cfg.automation as any)[k] = !!v;
             }
@@ -715,6 +739,7 @@ module.exports = {
     configStorage,
     ACCOUNTS_FILE,
     KNOWN_FRIEND_GIDS_DIR,
+    YISHU_SHARE_KEYS_DIR,
     // Constants
     ALLOWED_PLANTING_STRATEGIES,
     ALLOWED_BAG_SEED_FALLBACK_STRATEGIES,

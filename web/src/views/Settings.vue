@@ -9,10 +9,11 @@ import api, { getApiErrorMessage } from '@/api'
 import AccountModal from '@/components/AccountModal.vue'
 import ConfirmModal from '@/components/ConfirmModal.vue'
 import PageTabs from '@/components/PageTabs.vue'
+import AnnouncementPanel from '@/components/settings/AnnouncementPanel.vue'
 import AutomationSettingsForm from '@/components/settings/AutomationSettingsForm.vue'
 import BagSeedPriorityItem from '@/components/settings/BagSeedPriorityItem.vue'
-import AnnouncementPanel from '@/components/settings/AnnouncementPanel.vue'
 import CardKeyPanel from '@/components/settings/CardKeyPanel.vue'
+import GiftCodeRedeemCard from '@/components/settings/GiftCodeRedeemCard.vue'
 import HomePageSettings from '@/components/settings/HomePageSettings.vue'
 import LoginSettingsPanel from '@/components/settings/LoginSettingsPanel.vue'
 import ServerStatusPanel from '@/components/settings/ServerStatusPanel.vue'
@@ -949,11 +950,13 @@ const localAutomationSettings = ref({
 })
 
 const fertilizerOptions = [
+  { label: '不施肥', value: 'none' },
   { label: '普通 + 有机', value: 'both' },
-  { label: '普通 + 快成熟有机', value: 'smart' },
   { label: '仅普通化肥', value: 'normal' },
   { label: '仅有机化肥', value: 'organic' },
-  { label: '不施肥', value: 'none' },
+  { label: '仅普通化肥催熟', value: 'normal_ripen' },
+  { label: '仅有机化肥催熟', value: 'organic_ripen' },
+  { label: '智能施肥（普通 + 有机催熟）', value: 'smart' },
 ]
 
 function syncLocalAutomationSettings() {
@@ -2351,6 +2354,23 @@ async function handleResetSystemConfig() {
               </section>
             </div>
           </div>
+
+          <section class="farm-card rounded-lg p-4">
+            <div class="mb-4 flex items-start gap-3">
+              <div class="h-9 w-9 flex shrink-0 items-center justify-center rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-900/25 dark:text-rose-400">
+                <span class="i-carbon-gift text-xl" />
+              </div>
+              <div>
+                <h4 class="text-base text-gray-900 font-bold dark:text-gray-100">
+                  口令码兑换
+                </h4>
+                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                  向指定在线账号或全部在线账号发送游戏口令码 / 礼包码兑换请求
+                </p>
+              </div>
+            </div>
+            <GiftCodeRedeemCard embedded />
+          </section>
         </div>
         <CardKeyPanel v-else-if="activeTab === 'cards'" />
         <UsersPanel v-else-if="activeTab === 'users'" />
